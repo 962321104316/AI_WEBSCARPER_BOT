@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>🌨️ WebScraper Smart Bot — Snow View</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    /* --- Page & layout --- */
+    html,body { height:100%; margin:0; font-family: "Segoe UI", Roboto, Arial; background:#0b1420; color:#222; }
+    #canvas3d { position:fixed; inset:0; z-index:0; } /* 3D snow behind UI */
+    .ui {
+      position:relative;
+      z-index:10;
+      min-height:100vh;
+      display:flex;
+      justify-content:center;
+      align-items:flex-start;
+      padding:36px 20px;
+      box-sizing:border-box;
+    }
+
+    /* --- Card container --- */
+    .container {
+      width:100%;
+      max-width:1100px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.03));
+      border-radius:14px;
+      padding:24px;
+      box-shadow: 0 10px 30px rgba(2,6,23,0.6);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.04);
+      color:#eef6ff;
+    }
+
+    h1 { margin:0 0 12px 0; color:#e6f7ff; font-weight:600; text-align:center; }
+    .row { display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap; }
+
+    .card {
+      flex:1 1 48%;
+      min-width:300px;
+      background: linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:10px;
+      padding:16px;
+      box-sizing:border-box;
+      border:1px solid rgba(255,255,255,0.02);
+    }
+
+    label { display:block; color:#cfeeff; margin:10px 0 6px 0; font-size:14px; }
+    input, textarea {
+      width:100%;
+      padding:10px 12px;
+      border-radius:8px;
+      border:1px solid rgba(0,0,0,0.2);
+      background: rgba(255,255,255,0.03);
+      color:#eef6ff;
+      font-size:14px;
+      box-sizing:border-box;
+      outline: none;
+    }
+    input::placeholder, textarea::placeholder { color: rgba(230,250,255,0.5); }
+
+    button {
+      appearance:none;
+      border:none;
+      background: linear-gradient(90deg,#6ad1ff,#3b82f6);
+      color:#04233a;
+      padding:10px 14px;
+      border-radius:10px;
+      font-weight:600;
+      cursor:pointer;
+      margin-top:12px;
+      box-shadow: 0 6px 18px rgba(27,78,125,0.18);
+    }
+    button:active { transform: translateY(1px); }
+
+    pre {
+      margin-top:12px;
+      background: rgba(5,18,29,0.45);
+      padding:12px;
+      border-radius:8px;
+      max-height:320px;
+      overflow:auto;
+      color:#e6f7ff;
+      font-size:13px;
+      white-space:pre-wrap;
+      line-height:1.4;
+    }
+
+    .footer { text-align:center; margin-top:14px; color:rgba(230,250,255,0.6); font-size:13px; }
+
+    /* small screens */
+    @media (max-width:880px) {
+      .card { flex-basis:100%; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D canvas (Three.js) or fallback will go here -->
+  <canvas id="canvas3d"></canvas>
+
+  <!-- UI overlay -->
+  <div class="ui">
+    <div class="container">
+      <h1>🌨️ WebScraper Smart Bot — with 3D Snow</h1>
+
+      <div class="row">
+        <!-- Scraper -->
+        <div class="card">
+          <h3>🕸️ Web Scraper</h3>
+          <label for="url">Enter URL</label>
+          <input id="url" placeholder="e.g. http://quotes.toscrape.com/" />
+
+          <label for="selector">CSS Selector</label>
+          <input id="selector" placeholder="e.g. span.text or h3 a" />
+
+          <button id="scrapeBtn">Scrape Website</button>
+          <pre id="scrapeOutput">🧾 Scraped results will appear here...</pre>
+        </div>
+
+        <!-- Chat -->
+        <div class="card">
+          <h3>🤖 Smart Chat Bot</h3>
+          <label for="message">Type your message</label>
+          <textarea id="message" rows="5" placeholder="Ask about quotes, authors, or scraping..."></textarea>
+
+          <button id="chatBtn">Send</button>
+          <pre id="chatOutput">💬 Chat output will appear here...</pre>
+        </div>
+      </div>
+
+      <div class="footer">Made with ❤️ — Pravin's WebScraper Smart Bot</div>
+    </div>
+  </div>
+
+  <!-- Three.js from CDN; fallback will use 2D canvas if Three fails -->
+  <script src="https://unpkg.com/three@0.152.2/build/three.min.js"></script>
+
+  <script>
+  (function(){
+    const canvas = document.getElementById('canvas3d');
+    canvas.style.display = 'block';
+
+    // Try initializing Three.js; if it fails, use 2D fallback
+    let useThree = typeof THREE !== 'undefined';
+
+    if (useThree) {
+      // --- Three.js 3D snowfall particle system ---
+      const renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+
+      // subtle bluish fog to blend with background
+      scene.fog = new THREE.FogExp2(0x071022, 0.0008);
+
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 2000);
+      camera.position.z = 400;
+
+      // Create geometry for particles
+      const particleCount = Math.min(1200, Math.floor(window.innerWidth * 1.5)); // scale with width
+      const geometry = new THREE.BufferGeometry();
+      const positions = new Float32Array(particleCount * 3);
+      const speeds = new Float32Array(particleCount);
+
+      for (let i = 0; i < particleCount; i++) {
+        const x = (Math.random() - 0.5) * window.innerWidth * 1.6;
+        const y = Math.random() * window.innerHeight * 1.2;
+        const z = (Math.random() - 0.5) * 800;
+        positions[3 * i] = x;
+        positions[3 * i + 1] = y;
+        positions[3 * i + 2] = z;
+        speeds[i] = 0.2 + Math.random() * 1.2;
+      }
+
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('speed', new THREE.BufferAttribute(speeds, 1));
+
+      // small round sprite for snow particle (built-in PointsMaterial)
+      const material = new THREE.PointsMaterial({
+        size: (window.innerWidth / 1600) * 6 + 1.5, // scale size with screen
+        transparent: true,
+        opacity: 0.85,
+        depthTest: false,
+        color: 0xffffff
+      });
+
+      const particles = new THREE.Points(geometry, material);
+      scene.add(particles);
+
+      // Add a subtle rotation to the whole particle system
+      const clock = new THREE.Clock();
+
+      function animate() {
+        const delta = clock.getDelta();
+        const positions = geometry.attributes.position.array;
+        const speeds = geometry.attributes.speed.array;
+
+        for (let i = 0; i < particleCount; i++) {
+          let idx = 3 * i + 1; // y component
+          positions[idx] -= speeds[i] * 30 * delta; // fall speed
+
+          // slight horizontal drift
+          positions[3 * i] += Math.sin((positions[idx] + i) * 0.002) * 0.6 * delta * 60;
+
+          // respawn at top
+          if (positions[idx] < -window.innerHeight * 0.6) {
+            positions[idx] = window.innerHeight * 0.8 + Math.random() * window.innerHeight * 0.4;
+            positions[3 * i] = (Math.random() - 0.5) * window.innerWidth * 1.6;
+            positions[3 * i + 2] = (Math.random() - 0.5) * 800;
+            speeds[i] = 0.2 + Math.random() * 1.2;
+          }
+        }
+        geometry.attributes.position.needsUpdate = true;
+
+        // slow camera bob for parallax
+        camera.position.x = Math.sin(Date.now() * 0.00008) * 20;
+        camera.position.y = Math.cos(Date.now() * 0.00012) * 12;
+
+        renderer.render(scene, camera);
+        requestAnimationFrame(animate);
+      }
+      animate();
+
+      // keep canvas sized
+      window.addEventListener('resize', () => {
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+      });
+    } else {
+      // --- 2D Canvas fallback simple snow ---
+      const ctx = canvas.getContext('2d');
+      let W = canvas.width = window.innerWidth;
+      let H = canvas.height = window.innerHeight;
+      const flakes = [];
+      const count = Math.min(600, Math.floor(W / 2.5));
+      for (let i = 0; i < count; i++) {
+        flakes.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          r: 1 + Math.random() * 3,
+          d: Math.random() * count
+        });
+      }
+      function draw() {
+        ctx.clearRect(0,0,W,H);
+        ctx.fillStyle = "rgba(255,255,255,0.9)";
+        for (let i=0;i<count;i++){
+          const f = flakes[i];
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI*2, true);
+          ctx.fill();
+        }
+        move();
+        requestAnimationFrame(draw);
+      }
+      let angle = 0;
+      function move() {
+        angle += 0.01;
+        for (let i=0;i<count;i++){
+          const f = flakes[i];
+          f.y += Math.cos(angle + f.d) + 1 + f.r/2;
+          f.x += Math.sin(angle) * 2;
+          if (f.y > H + 5) {
+            flakes[i] = { x: Math.random()*W, y: -10, r: f.r, d: f.d };
+          }
+        }
+      }
+      draw();
+      window.addEventListener('resize', () => {
+        W = canvas.width = window.innerWidth;
+        H = canvas.height = window.innerHeight;
+      });
+    }
+  })();
+  </script>
+
+  <!-- App logic: keep your existing endpoints working -->
+  <script>
+    // elements
+    const scrapeBtn = document.getElementById('scrapeBtn');
+    const chatBtn = document.getElementById('chatBtn');
+    const scrapeOutput = document.getElementById('scrapeOutput');
+    const chatOutput = document.getElementById('chatOutput');
+
+    scrapeBtn.addEventListener('click', async () => {
+      const url = document.getElementById('url').value.trim();
+      const selector = document.getElementById('selector').value.trim();
+      if (!url || !selector) {
+        scrapeOutput.textContent = '⚠️ Please enter both URL and selector.';
+        return;
+      }
+      scrapeOutput.textContent = '⏳ Scraping...';
+      try {
+        const res = await fetch('/scrape', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ url, selector })
+        });
+        const data = await res.json();
+        scrapeOutput.textContent = JSON.stringify(data, null, 2);
+      } catch (err) {
+        scrapeOutput.textContent = '❌ Error: ' + err.message;
+      }
+    });
+
+    chatBtn.addEventListener('click', async () => {
+      const message = document.getElementById('message').value.trim();
+      if (!message) return;
+      chatOutput.textContent = '⏳ Thinking...';
+      try {
+        const res = await fetch('/chat', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({ message })
+        });
+        const data = await res.json();
+        // append conversation
+        const previous = chatOutput.textContent && chatOutput.textContent !== '💬 Chat output will appear here...' ? chatOutput.textContent + '\n\n' : '';
+        chatOutput.textContent = previous + data.reply;
+      } catch (err) {
+        chatOutput.textContent = '❌ Error: ' + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
